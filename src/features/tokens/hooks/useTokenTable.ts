@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchTokens } from '@/lib/services/tokenService';
 import { tokenCatalog } from '@/lib/mock/tokens';
@@ -10,8 +10,8 @@ import { tokenQueryKey } from '../constants';
 
 export const useTokenTable = (category: TokenCategory) => {
   const live = useAppSelector(liveSelectors.byId);
+  const liveVersion = useAppSelector(liveSelectors.version);
   const sortPreference = useAppSelector((state) => uiSelectors.sort(state, category));
-  const [visibleCount, setVisibleCount] = useState(40);
 
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: tokenQueryKey(category),
@@ -20,14 +20,22 @@ export const useTokenTable = (category: TokenCategory) => {
     initialData: () => tokenCatalog[category],
   });
 
-  const dataLength = data?.length ?? 0;
-
-  useEffect(() => {
-    if (!dataLength) return;
-    setVisibleCount(Math.min(40, dataLength));
-  }, [dataLength]);
+  const visibleCount = useMemo(
+    () => Math.min(40, data?.length ?? 0),
+    [data?.length],
+  );
 
   const rows = useMemo(() => {
+    const now = Date.now();
+    const recencyWindowMs = 6500;
+    const recencyScore = (tokenId: string) => {
+      const updatedAt = live[tokenId]?.lastUpdate;
+      if (!updatedAt) return 0;
+      const age = now - updatedAt;
+      if (age > recencyWindowMs) return 0;
+      return (recencyWindowMs - age) / recencyWindowMs;
+    };
+
     const merged = (data ?? []).map((token) => {
       const liveQuote = live[token.id];
       if (!liveQuote) return token;
@@ -42,6 +50,12 @@ export const useTokenTable = (category: TokenCategory) => {
       const direction = sortPreference.direction === 'asc' ? 1 : -1;
       const aVal = a[field] ?? 0;
       const bVal = b[field] ?? 0;
+      const recencyDelta = recencyScore(b.id) - recencyScore(a.id);
+
+      if (recencyDelta !== 0) {
+        return recencyDelta;
+      }
+
       const metricDelta = (aVal - bVal) * direction;
       if (metricDelta !== 0) return metricDelta;
 
@@ -54,7 +68,7 @@ export const useTokenTable = (category: TokenCategory) => {
     });
 
     return sorted.slice(0, visibleCount);
-  }, [data, live, sortPreference.direction, sortPreference.field, visibleCount]);
+  }, [data, live, liveVersion, sortPreference.direction, sortPreference.field, visibleCount]);
 
   return {
     rows,

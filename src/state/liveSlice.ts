@@ -11,10 +11,12 @@ type LiveQuote = {
 
 type LiveState = {
   quotes: Record<string, LiveQuote>;
+  version: number;
 };
 
 const initialState: LiveState = {
   quotes: {},
+  version: 0,
 };
 
 type UpsertQuotePayload = {
@@ -39,6 +41,7 @@ const liveSlice = createSlice({
         ...action.payload,
         lastUpdate: Date.now(),
       };
+      state.version += 1;
     },
     bulkMerge(state, action: PayloadAction<UpsertQuotePayload[]>) {
       action.payload.forEach((quote) => {
@@ -49,9 +52,11 @@ const liveSlice = createSlice({
           lastUpdate: Date.now(),
         };
       });
+      state.version += action.payload.length;
     },
     clearLive(state) {
       state.quotes = {};
+      state.version = 0;
     },
   },
 });
@@ -62,4 +67,5 @@ export default liveSlice.reducer;
 
 export const liveSelectors = {
   byId: (state: { live: LiveState }) => state.live.quotes,
+  version: (state: { live: LiveState }) => state.live.version,
 };

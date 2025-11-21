@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { Token } from '@/lib/types/token';
 import { formatNumber, formatPercent } from '@/lib/utils/format';
 import { TokenCardSample, CardProps as SampleCardProps } from '@/features/tokens/components/TokenCardSample';
+import { useFlashDelta } from '@/features/tokens/hooks/useFlashDelta';
 
 type TokenRowProps = {
   token: Token;
@@ -12,6 +13,10 @@ type TokenRowProps = {
 
 function TokenRowComponent({ token, onOpenModal }: TokenRowProps) {
   const shortId = token.id.length > 8 ? `${token.id.slice(0, 4)}...${token.id.slice(-4)}` : token.id;
+  const changeFlash = useFlashDelta(token.change24h);
+  const marketCapFlash = useFlashDelta(token.marketCap);
+  const volumeFlash = useFlashDelta(token.volume24h);
+  const liquidityFlash = useFlashDelta(token.liquidity);
 
   const cardProps: SampleCardProps = {
     avatarUrl: token.imageUrl,
@@ -28,11 +33,19 @@ function TokenRowComponent({ token, onOpenModal }: TokenRowProps) {
       { label: 'Vol', value: formatNumber(token.volume24h) },
       { label: 'Liq', value: formatNumber(token.liquidity) },
     ],
+    flashes: {
+      primaryStat: changeFlash,
+      badges: {
+        MC: marketCapFlash,
+        Vol: volumeFlash,
+        Liq: liquidityFlash,
+      },
+    },
   };
 
   return (
     <div
-      className="border-[0.5px] border-t-0 first:border-t-[0.5px] border-white/20 border-r-0 hover:border-white/30 transition"
+      className="group relative border-[0.5px] border-t-0 first:border-t-[0.5px] border-white/20 border-r-0 bg-[#0b0f18] transition hover:-translate-y-[1px] hover:border-white/30 hover:shadow-[0_16px_40px_rgba(0,0,0,0.35)]"
       role="button"
       tabIndex={0}
       onClick={() => onOpenModal(token)}

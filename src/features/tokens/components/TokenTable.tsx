@@ -4,9 +4,9 @@ import type { CSSProperties } from 'react';
 import React, { useState } from 'react';
 import { TokenRow } from './TokenRow';
 import { Skeleton } from '@/components/ui/skeleton';
-import { InfoIcon, ListIcon, SparkleIcon, XIcon } from '@/components/ui/icons';
+import { ArrowUpDownIcon, InfoIcon, ListIcon, SparkleIcon, XIcon } from '@/components/ui/icons';
 import { CATEGORY_META } from '../constants';
-import { Token, TokenCategory } from '@/lib/types/token';
+import { SortField, Token, TokenCategory } from '@/lib/types/token';
 import { cn } from '@/lib/utils/cn';
 import { useTokenTable } from '../hooks/useTokenTable';
 import { useAppDispatch } from '@/state/hooks';
@@ -19,6 +19,14 @@ type TokenTableProps = {
 };
 
 const skeletonRows = Array.from({ length: 4 }).map((_, idx) => idx);
+
+const sortOptions: { label: string; field: SortField }[] = [
+  { label: 'Price', field: 'price' },
+  { label: '24h', field: 'change24h' },
+  { label: 'Volume', field: 'volume24h' },
+  { label: 'Liquidity', field: 'liquidity' },
+  { label: 'MC', field: 'marketCap' },
+];
 
 export function TokenTable({ category, onSelectToken }: TokenTableProps) {
   const dispatch = useAppDispatch();
@@ -40,7 +48,41 @@ export function TokenTable({ category, onSelectToken }: TokenTableProps) {
         <p className="text-[13px] font-semibold text-white leading-tight">
           {meta.title}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-[6px] text-[11px] font-semibold text-white/80 lg:flex">
+            {sortOptions.map((option) => {
+              const active = sortPreference.field === option.field;
+              const direction = sortPreference.direction;
+              const arrow =
+                direction === 'desc' ? (
+                  <span className="text-[11px] text-[#5dd2ff]">▼</span>
+                ) : (
+                  <span className="text-[11px] text-[#5dd2ff]">▲</span>
+                );
+              return (
+                <button
+                  key={option.field}
+                  className={cn(
+                    'group flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors',
+                    active
+                      ? 'bg-white/10 text-white shadow-[0_8px_20px_rgba(0,0,0,0.3)]'
+                      : 'text-white/60 hover:text-white hover:bg-white/5',
+                  )}
+                  onClick={() => dispatch(toggleSort({ category, field: option.field }))}
+                  aria-pressed={active}
+                >
+                  <ArrowUpDownIcon
+                    className={cn(
+                      'h-3.5 w-3.5 text-white/60 transition duration-150 group-hover:text-[#8ecbff]',
+                      active && 'text-[#5dd2ff]',
+                    )}
+                  />
+                  <span>{option.label}</span>
+                  {active ? arrow : null}
+                </button>
+              );
+            })}
+          </div>
           <div className="flex items-center gap-2 rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-white/80">
             <div className="flex items-center gap-1">
               <SparkleIcon className="h-3.5 w-3.5 text-white/70" />
@@ -68,7 +110,11 @@ export function TokenTable({ category, onSelectToken }: TokenTableProps) {
         </div>
       </header>
 
-      <div className="thin-scrollbar flex-1 min-h-0 space-y-0 overflow-y-auto pr-0 bg-[#0f1014]" style={scrollSizing}>
+      <div className="thin-scrollbar relative flex-1 min-h-0 space-y-0 overflow-y-auto pr-0 bg-[#0f1014]" style={scrollSizing}>
+        {isLoading ? (
+          <div className="pointer-events-none absolute inset-0 shimmer bg-white/[0.03]" />
+        ) : null}
+
         {isLoading &&
           skeletonRows.map((row) => <TokenRowSkeleton key={row} />)}
 

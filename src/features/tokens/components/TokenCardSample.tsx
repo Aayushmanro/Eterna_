@@ -1,8 +1,13 @@
 'use client';
 
 import React from 'react';
+import { cn } from '@/lib/utils/cn';
 
 type Badge = { label: string; value?: string };
+type FlashConfig = {
+  primaryStat?: string;
+  badges?: Partial<Record<string, string>>;
+};
 
 export type CardProps = {
   avatarUrl?: string;
@@ -15,6 +20,7 @@ export type CardProps = {
   trophyCount?: number;
   crownProgress?: string;
   badges?: Badge[];
+  flashes?: FlashConfig;
 };
 
 const DEFAULT_AVATAR = '/mnt/data/2d8b79e3-886f-426c-a932-8a0c767b9a05.png';
@@ -27,14 +33,20 @@ const IconSlot = ({ size = 18 }: { size?: number }) => (
   />
 );
 
-const StatPill = ({ label, value }: Badge) => {
+const StatPill = ({ label, value, flashClass }: Badge & { flashClass?: string }) => {
   const numeric = value ? Number.parseFloat(value.replace(/[^0-9.-]/g, '')) : 0;
   const negative = Number.isFinite(numeric) && numeric < 0;
   const pillBase = negative ? 'border-[#3a1f24] bg-[#1a0f14]' : 'border-[#1e3b30] bg-[#0f1916]';
   const tone = negative ? 'text-[#ff7c8d]' : 'text-[#25e2a5]';
 
   return (
-    <div className={`flex items-center gap-[8px] rounded-full px-[10px] py-[5px] text-[12px] ${pillBase}`}>
+    <div
+      className={cn(
+        'flex items-center gap-[8px] rounded-full px-[10px] py-[5px] text-[12px]',
+        pillBase,
+        flashClass && ['rounded-[10px]', flashClass],
+      )}
+    >
       <span className={`font-semibold leading-none ${tone}`}>{label}</span>
       {value ? (
         <span className={`text-[11px] font-medium leading-none ${negative ? 'text-[#ff9ca8]' : 'text-[#c7d3e5]'}`}>
@@ -66,6 +78,7 @@ export default function IndividualCard({
     { label: 'O', value: '0%' },
     { label: 'A', value: '0%' },
   ],
+  flashes,
 }: CardProps) {
   const handleCopy = () => {
     try {
@@ -79,6 +92,16 @@ export default function IndividualCard({
   const primaryBadgesForRow = secondaryBadge ? [secondaryBadge, ...restBadges] : restBadges;
   const metricBadges = primaryBadgesForRow.length ? primaryBadgesForRow : badges.slice(0, 3);
   const txFillPercent = traderCount === 0 ? 12 : Math.min(100, traderCount * 5);
+  const badgeFlashes = flashes?.badges ?? {};
+  const primaryFlash = flashes?.primaryStat;
+  const prioritizedBadges = metricBadges
+    .map((badge, index) => ({ ...badge, _order: index }))
+    .sort((a, b) => {
+      const aHot = badgeFlashes[a.label] ? 0 : 1;
+      const bHot = badgeFlashes[b.label] ? 0 : 1;
+      if (aHot !== bHot) return aHot - bHot;
+      return a._order - b._order;
+    });
 
   return (
     <div className="flex w-full items-center gap-3 rounded-[14px] border border-[#161c27] bg-[#0b1018] px-3 py-[10px] shadow-[0_16px_50px_rgba(0,0,0,0.45)]">
@@ -113,19 +136,42 @@ export default function IndividualCard({
           <div className="flex shrink-0 flex-col items-end text-right leading-tight">
             <div className="flex items-center gap-[6px] text-[12px] uppercase tracking-[0.08em] text-[#8da5c5]">
               <span>MC</span>
-              <span className="text-[14px] font-semibold text-[#4eb2ff]">{marketCapBadge?.value ?? '$0'}</span>
+              <span
+                className={cn(
+                  'text-[14px] font-semibold text-[#4eb2ff]',
+                  badgeFlashes[marketCapBadge?.label ?? ''] && ['rounded px-1', badgeFlashes[marketCapBadge?.label ?? '']],
+                )}
+              >
+                {marketCapBadge?.value ?? '$0'}
+              </span>
             </div>
             <div className="flex items-center gap-[6px] text-[13px] font-semibold text-[#5de4b0]">
               <span className="inline-flex h-[14px] w-[14px] items-center justify-center rounded-full bg-[#123a2c] text-[10px] text-[#5de4b0]">
                 ▼
               </span>
-              <span>{secondaryBadge?.value ?? '$0'}</span>
+              <span
+                className={cn(
+                  badgeFlashes[secondaryBadge?.label ?? ''] && [
+                    'inline-flex rounded px-1',
+                    badgeFlashes[secondaryBadge?.label ?? ''],
+                  ],
+                )}
+              >
+                {secondaryBadge?.value ?? '$0'}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#9aa8bd]">
-          <span className="text-[13px] font-semibold text-[#1fe3a4]">{primaryStat}</span>
+          <span
+            className={cn(
+              'text-[13px] font-semibold text-[#1fe3a4]',
+              primaryFlash && ['inline-flex rounded px-1', primaryFlash],
+            )}
+          >
+            {primaryStat}
+          </span>
 
           <div className="flex items-center gap-[8px] text-[#bac7d7]">
             {Array.from({ length: 4 }).map((_, idx) => (
@@ -166,8 +212,13 @@ export default function IndividualCard({
           </button>
 
           <div className="flex flex-wrap items-center gap-[8px]">
-            {metricBadges.map((badge) => (
-              <StatPill key={`${badge.label}-${badge.value ?? 'value'}`} label={badge.label} value={badge.value} />
+            {prioritizedBadges.map((badge) => (
+              <StatPill
+                key={`${badge.label}-${badge.value ?? 'value'}`}
+                label={badge.label}
+                value={badge.value}
+                flashClass={badgeFlashes[badge.label]}
+              />
             ))}
           </div>
         </div>
@@ -176,7 +227,17 @@ export default function IndividualCard({
       <div className="flex shrink-0 flex-col items-end gap-[10px]">
         <div className="flex items-center gap-[8px] text-[12px] text-[#9fb1ca]">
           <span className="tracking-[0.04em]">F =</span>
-          <span className="text-[13px] font-semibold text-white">{secondaryBadge?.value ?? '0.00'}</span>
+          <span
+            className={cn(
+              'text-[13px] font-semibold text-white',
+              badgeFlashes[secondaryBadge?.label ?? ''] && [
+                'inline-flex rounded px-1',
+                badgeFlashes[secondaryBadge?.label ?? ''],
+              ],
+            )}
+          >
+            {secondaryBadge?.value ?? '0.00'}
+          </span>
           <div className="relative h-[2px] w-[72px] overflow-hidden rounded-full bg-[#1c2533]">
             <span
               className="absolute inset-y-0 left-0 bg-[#b9c2d8]"
